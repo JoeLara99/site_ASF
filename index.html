@@ -152,7 +152,6 @@
 				z-index: 3;
 				display: flex;
 				flex-direction: column;
-				justify-content: flex-end;
 				gap: 0.6rem;
 				padding: 1.25rem;
 				background: linear-gradient(180deg, rgba(27, 31, 34, 0.35) 0%, rgba(27, 31, 34, 0.82) 42%, rgba(27, 31, 34, 0.96) 100%);
@@ -175,10 +174,12 @@
 
 			/* Apparition en cascade des contenus */
 			.scenariste-infos > * {
+				flex-shrink: 0;
 				opacity: 0;
 				transform: translateY(0.5rem);
 				transition: opacity 0.4s ease, transform 0.4s ease;
 			}
+			.scenariste-infos > :first-child { margin-top: auto; }
 			.scenariste:hover .scenariste-infos > *,
 			.scenariste:focus-within .scenariste-infos > *,
 			.scenariste.active .scenariste-infos > * {
@@ -1028,6 +1029,8 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 					var cards  = Array.prototype.slice.call(document.querySelectorAll('.scenariste'));
 					if (!cards.length) return;
 					var canHover = window.matchMedia('(hover: hover)').matches;
+					var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+					var updateCards = [];
 
 					/* Si un fichier .webp est absent ou illisible, on masque la balise <img>
 					   (l'icône de secours de la carte reste visible). */
@@ -1040,10 +1043,64 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 
 					/* Écran tactile : un tap affiche / masque la fiche du membre. */
 					cards.forEach(function (card) {
+						var infos = card.querySelector('.scenariste-infos');
+						var isOpen = false;
+						var frame = null;
+
+						function stopScrolling() {
+							if (frame !== null) cancelAnimationFrame(frame);
+							frame = null;
+						}
+
+						function updateScrolling() {
+							var open = card.classList.contains('active') ||
+								(canHover && card.matches(':hover')) || card.matches(':focus-within');
+							if (open === isOpen) return;
+							isOpen = open;
+							stopScrolling();
+							var focusedLink = card.contains(document.activeElement) && document.activeElement !== card;
+							if (!open || !focusedLink) infos.scrollTop = 0;
+							if (!open || reducedMotion.matches || focusedLink) return;
+
+							var start = null;
+							function scroll(timestamp) {
+								if (reducedMotion.matches) {
+									stopScrolling();
+									return;
+								}
+								if (start === null) start = timestamp;
+								var distance = infos.scrollHeight - infos.clientHeight;
+								var position = Math.max(0, (timestamp - start - 1200) * 0.02);
+								infos.scrollTop = Math.min(distance, position);
+								if (position < distance) frame = requestAnimationFrame(scroll);
+								else frame = null;
+							}
+							frame = requestAnimationFrame(scroll);
+						}
+						updateCards.push(updateScrolling);
+
+						card.addEventListener('mouseenter', updateScrolling);
+						card.addEventListener('mouseleave', updateScrolling);
+						card.addEventListener('focusin', function (e) {
+							if (e.target !== card) stopScrolling();
+							updateScrolling();
+						});
+						card.addEventListener('focusout', function () {
+							setTimeout(updateScrolling, 0);
+						});
+						infos.addEventListener('wheel', stopScrolling, { passive: true });
+						infos.addEventListener('touchstart', stopScrolling, { passive: true });
+						infos.addEventListener('pointerdown', stopScrolling);
 						card.addEventListener('click', function () {
 							if (canHover) return;
-							cards.forEach(function (c) { if (c !== card) c.classList.remove('active'); });
+							cards.forEach(function (c, index) {
+								if (c !== card && c.classList.contains('active')) {
+									c.classList.remove('active');
+									updateCards[index]();
+								}
+							});
 							card.classList.toggle('active');
+							updateScrolling();
 						});
 						card.querySelectorAll('.scenariste-links a').forEach(function (link) {
 							link.addEventListener('click', function (e) { e.stopPropagation(); });
@@ -1051,7 +1108,13 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 						/* Clavier : Entrée / Espace ouvre la fiche. */
 						card.addEventListener('keydown', function (e) {
 							if (e.target !== card) return;
-							if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.classList.toggle('active'); }
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								card.classList.toggle('active');
+								updateScrolling();
+							} else if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].indexOf(e.key) !== -1) {
+								stopScrolling();
+							}
 						});
 					});
 				})();
