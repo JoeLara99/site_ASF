@@ -54,11 +54,11 @@
 				max-width: calc(100% - 4rem);
 			}
 
-			/* --- Grille 3 colonnes --- */
+			/* --- Grille 4 colonnes --- */
 			#scenaristes .scenaristes-grid {
 				display: grid;
-				grid-template-columns: repeat(3, 1fr);
-				gap: 1.25rem;
+				grid-template-columns: repeat(4, minmax(0, 1fr));
+				gap: 1rem;
 				margin: 2rem 0 1rem;
 				text-align: left;
 			}
@@ -90,7 +90,26 @@
 				font-size: 4rem;
 			}
 
-			/* Portrait : noir & blanc au repos, couleur au survol.
+			/* Voile brun foncé (mode "screen") : les noirs du portrait deviennent bruns,
+			   les blancs restent blancs. Il s'efface au survol. */
+			.scenariste::after {
+				content: '';
+				position: absolute;
+				inset: 0;
+				z-index: 1;
+				background: #3b2314;
+				mix-blend-mode: screen;
+				transition: opacity 0.6s ease;
+				pointer-events: none;
+			}
+			.scenariste:hover::after,
+			.scenariste:focus-visible::after,
+			.scenariste:focus-within::after,
+			.scenariste.active::after {
+				opacity: 0;
+			}
+
+			/* Portrait : monochrome brun au repos, couleur au survol.
 			   Le .webp est un format IMAGE → on utilise <img>, pas <video>. */
 			.scenariste img {
 				position: absolute;
@@ -121,7 +140,7 @@
 				bottom: 0;
 				z-index: 2;
 				padding: 2rem 1.25rem 1rem;
-				background: linear-gradient(180deg, rgba(20, 24, 28, 0) 0%, rgba(20, 24, 28, 0.92) 78%);
+				background: linear-gradient(180deg, rgba(40, 24, 14, 0) 0%, rgba(40, 24, 14, 0.92) 78%);
 				transition: opacity 0.35s ease;
 				pointer-events: none;
 			}
@@ -153,7 +172,7 @@
 				display: flex;
 				flex-direction: column;
 				gap: 0.6rem;
-				padding: 1.25rem;
+				padding: 0.9rem;
 				background: linear-gradient(180deg, rgba(27, 31, 34, 0.35) 0%, rgba(27, 31, 34, 0.82) 42%, rgba(27, 31, 34, 0.96) 100%);
 				opacity: 0;
 				transform: translateY(1rem);
@@ -279,9 +298,62 @@
 				border-radius: 2px;
 			}
 
-			/* --- Responsive : 3 → 2 → 1 colonnes --- */
+			/* --- Fiche dépliée : la carte cliquée occupe toute sa ligne --- */
+			.scenariste { cursor: pointer; }
+			/* Pas d'ajustement automatique du défilement pendant la réorganisation. */
+			#scenaristes .scenaristes-grid { overflow-anchor: none; }
+			.scenariste.active {
+				grid-column: 1 / -1;
+				aspect-ratio: auto;
+				z-index: 4;
+			}
+			.scenariste.active img {
+				right: auto;
+				width: 40%;
+				width: calc(var(--row-w) * 0.4);
+				transform: none;
+			}
+			.scenariste.active .scenariste-bg { right: 60%; }
+			.scenariste.active .scenariste-infos {
+				position: relative;
+				inset: auto;
+				box-sizing: border-box;
+				width: calc(var(--row-w) * 0.6);
+				min-height: 30rem;
+				margin-left: calc(var(--row-w) * 0.4);
+				padding: 2rem;
+				gap: 1rem;
+				background: transparent;
+				overflow: visible;
+			}
+			.scenariste.active .scenariste-infos > :last-child { margin-bottom: auto; }
+			.scenariste.active .scenariste-infos header h3 { font-size: 1.4rem; }
+			.scenariste.active .scenariste-tag { font-size: 0.65rem; }
+			.scenariste.active .scenariste-presentation,
+			.scenariste.active .scenariste-favs li { font-size: 0.95rem; }
+
+			/* Petits écrans : photo au-dessus, texte en dessous */
+			@media screen and (max-width: 736px) {
+				.scenariste.active img {
+					position: relative;
+					display: block;
+					width: 100%;
+					height: auto;
+					aspect-ratio: 1 / 1;
+				}
+				.scenariste.active .scenariste-bg { right: 0; bottom: auto; aspect-ratio: 1 / 1; }
+				.scenariste.active .scenariste-infos {
+					width: 100%;
+					min-height: 0;
+					margin-left: 0;
+					padding: 1.25rem;
+				}
+			}
+
+			/* --- Responsive : 4 → 3 → 2 → 1 colonnes --- */
 			@media screen and (max-width: 1150px) {
 				#main > article#scenaristes { width: calc(100% - 4rem); }
+				#scenaristes .scenaristes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 			}
 			@media screen and (max-width: 980px) {
 				#scenaristes .scenaristes-grid { grid-template-columns: repeat(2, 1fr); }
@@ -322,6 +394,7 @@
 
 			/* Accessibilité : pas d'animations si l'utilisateur les réduit */
 			@media (prefers-reduced-motion: reduce) {
+				.scenariste::after,
 				.scenariste img,
 				.scenariste-infos,
 				.scenariste-infos > *,
@@ -1129,7 +1202,7 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 			<script src="assets/js/util.js"></script>
 			<script src="assets/js/main.js"></script>
 
-		<!-- Section Scénaristes : secours image absente + interaction tactile -->
+		<!-- Section Scénaristes : secours image absente + fiche dépliable -->
 			<script>
 				(function () {
 					var cards  = Array.prototype.slice.call(document.querySelectorAll('.scenariste'));
@@ -1147,7 +1220,7 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 						if (img.complete && img.naturalWidth === 0) img.classList.add('is-hidden');
 					});
 
-					/* Écran tactile : un tap affiche / masque la fiche du membre. */
+					/* Clic / tap / Entrée : la fiche se déplie sur toute la ligne, les autres se réorganisent. */
 					cards.forEach(function (card) {
 						var infos = card.querySelector('.scenariste-infos');
 						var isOpen = false;
@@ -1197,16 +1270,11 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 						infos.addEventListener('wheel', stopScrolling, { passive: true });
 						infos.addEventListener('touchstart', stopScrolling, { passive: true });
 						infos.addEventListener('pointerdown', stopScrolling);
-						card.addEventListener('click', function () {
-							if (canHover) return;
-							cards.forEach(function (c, index) {
-								if (c !== card && c.classList.contains('active')) {
-									c.classList.remove('active');
-									updateCards[index]();
-								}
-							});
-							card.classList.toggle('active');
-							updateScrolling();
+						card.addEventListener('click', function (e) {
+							if (String(window.getSelection())) return; /* texte en cours de sélection */
+							toggle(card);
+							/* À la souris ou au doigt, une fiche refermée ne garde pas le focus. */
+							if (e.detail && !card.classList.contains('active')) card.blur();
 						});
 						card.querySelectorAll('.scenariste-links a').forEach(function (link) {
 							link.addEventListener('click', function (e) { e.stopPropagation(); });
@@ -1216,12 +1284,108 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 							if (e.target !== card) return;
 							if (e.key === 'Enter' || e.key === ' ') {
 								e.preventDefault();
-								card.classList.toggle('active');
-								updateScrolling();
+								toggle(card);
 							} else if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].indexOf(e.key) !== -1) {
 								stopScrolling();
 							}
 						});
+					});
+
+					var grid = document.querySelector('.scenaristes-grid');
+					var animations = [];
+
+					/* La fiche dépliée reste sur sa ligne d'origine. */
+					function placeActive() {
+						grid.style.setProperty('--row-w', (grid.clientWidth - 2) + 'px');
+						var columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+						cards.forEach(function (c, index) {
+							c.style.gridRow = c.classList.contains('active') ? String(Math.floor(index / columns) + 1) : '';
+						});
+					}
+
+					function imageWidths() {
+						return cards.map(function (c) {
+							var img = c.querySelector('img');
+							return img ? img.offsetWidth : 0;
+						});
+					}
+
+					/* Positions relatives à la grille : insensibles au défilement de la page. */
+					function positions() {
+						var origin = grid.getBoundingClientRect();
+						return cards.map(function (c) {
+							var r = c.getBoundingClientRect();
+							return { left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height };
+						});
+					}
+
+					function toggle(card) {
+						var opening = !card.classList.contains('active');
+						var before = positions();
+						var imagesBefore = imageWidths();
+
+						animations.forEach(function (a) { a.cancel(); });
+						animations = [];
+						cards.forEach(function (c) { c.classList.toggle('active', opening && c === card); });
+						placeActive();
+						updateCards.forEach(function (update) { update(); });
+
+						var after = positions();
+						var imagesAfter = imageWidths();
+
+						/* Amène la fiche dépliée dans l'écran. */
+						if (opening) {
+							var box = card.getBoundingClientRect();
+							var shift = Math.min(box.top - 16, box.bottom - window.innerHeight + 16);
+							if (box.top < 16) shift = box.top - 16;
+							else if (shift < 0) shift = 0;
+							window.scrollBy({ top: shift, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+						}
+
+						if (reducedMotion.matches || !card.animate) return;
+						var timing = { duration: 900, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+
+						cards.forEach(function (c, index) {
+							var a = before[index], b = after[index];
+							var dx = a.left - b.left, dy = a.top - b.top;
+							if (Math.abs(dx) < 1 && Math.abs(dy) < 1 &&
+								Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1) return;
+							var z = c === card ? 4 : 1;
+							/* La marge compense la hauteur : la ligne garde sa taille finale pendant l'animation. */
+							animations.push(c.animate([
+								{ transform: 'translate(' + dx + 'px, ' + dy + 'px)', width: a.width + 'px', height: a.height + 'px', marginBottom: (b.height - a.height) + 'px', zIndex: z },
+								{ transform: 'translate(0, 0)', width: b.width + 'px', height: b.height + 'px', marginBottom: '0px', zIndex: z }
+							], timing));
+							var img = c.querySelector('img');
+							if (img && Math.abs(imagesBefore[index] - imagesAfter[index]) > 1) {
+								animations.push(img.animate([
+									{ width: imagesBefore[index] + 'px' },
+									{ width: imagesAfter[index] + 'px' }
+								], timing));
+							}
+						});
+					}
+
+					window.addEventListener('resize', function () {
+						if (grid.querySelector('.scenariste.active')) placeActive();
+					});
+
+					/* Échap referme d'abord la fiche, sans fermer toute la section. */
+					document.addEventListener('keyup', function (e) {
+						var open = grid.querySelector('.scenariste.active');
+						if (e.key !== 'Escape' || !open) return;
+						e.stopPropagation();
+						toggle(open);
+						open.blur();
+					});
+
+					/* En quittant la section, la fiche se referme. */
+					window.addEventListener('hashchange', function () {
+						cards.forEach(function (c) {
+							c.classList.remove('active');
+							c.style.gridRow = '';
+						});
+						updateCards.forEach(function (update) { update(); });
 					});
 				})();
 			</script>
