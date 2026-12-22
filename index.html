@@ -350,6 +350,68 @@
 				}
 			}
 
+			/* --- Téléphone : la fiche ouverte occupe tout l'écran --- */
+			.scenariste.active.plein-ecran {
+				position: fixed;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				height: 100dvh;
+				max-width: none;
+				max-height: none;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				border-radius: 0;
+				overflow-x: hidden;
+				overflow-y: auto;
+				overscroll-behavior: contain;
+				background: #14181c;
+				color: #ffffff;
+				cursor: auto;
+			}
+			.scenariste.active.plein-ecran img {
+				position: relative;
+				display: block;
+				width: 100%;
+				height: 45vh;
+				height: 45dvh;
+				aspect-ratio: auto;
+				object-position: 50% 20%;
+			}
+			.scenariste.active.plein-ecran .scenariste-bg { right: 0; bottom: auto; height: 45vh; aspect-ratio: auto; }
+			.scenariste.active.plein-ecran .scenariste-infos {
+				width: 100%;
+				min-height: 0;
+				margin-left: 0;
+				padding: 1.25rem 1.25rem 2rem;
+			}
+			.scenariste .scenariste-fermer {
+				position: fixed;
+				top: 0.75rem;
+				right: 0.75rem;
+				z-index: 5;
+				width: 2.75rem;
+				min-width: 0;
+				height: 2.75rem;
+				padding: 0;
+				border: 0;
+				border-radius: 50%;
+				box-shadow: none;
+				background: rgba(0, 0, 0, 0.6);
+				color: #ffffff !important;
+				font-size: 1.75rem;
+				font-weight: 300;
+				line-height: 2.75rem;
+				letter-spacing: 0;
+			}
+			/* Téléphone tenu à l'horizontale : photo à gauche, texte à droite */
+			@media (orientation: landscape) {
+				.scenariste.active.plein-ecran img { position: fixed; top: 0; left: 0; width: 40%; height: 100%; }
+				.scenariste.active.plein-ecran .scenariste-infos { width: 60%; margin-left: 40%; }
+				.scenariste.active.plein-ecran .scenariste-bg { right: 60%; height: 100%; }
+			}
+
 			/* --- Responsive : 4 → 3 → 2 → 1 colonnes --- */
 			@media screen and (max-width: 1150px) {
 				#main > article#scenaristes { width: calc(100% - 4rem); }
@@ -362,10 +424,18 @@
 				#main > article#scenaristes { width: calc(100% - 3em); max-width: 100%; }
 			}
 			@media screen and (max-width: 560px) {
-				#scenaristes .scenaristes-grid { grid-template-columns: 1fr; gap: 1rem; }
+				/* Téléphone : deux portraits par ligne, noms plus compacts */
+				#scenaristes .scenaristes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+				.scenariste-name { padding: 1.5rem 0.55rem 0.6rem; }
+				.scenariste-name h3 { font-size: 0.75rem; letter-spacing: 0.05rem; overflow-wrap: anywhere; }
+				.scenariste-name .prenom { letter-spacing: 0.1rem; }
 			}
 			@media screen and (max-width: 480px) {
 				#main > article#scenaristes { width: 100%; }
+			}
+			/* Très petits téléphones : le titre doit tenir dans l'écran */
+			@media screen and (max-width: 360px) {
+				#scenaristes h1.major { font-size: 1.35rem; letter-spacing: 0.1rem; }
 			}
 
 			/* Navigation : centrage et alignement des 6 onglets sur vue PC (correction du décentrage d'Actions) */
@@ -1272,6 +1342,11 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 						infos.addEventListener('pointerdown', stopScrolling);
 						card.addEventListener('click', function (e) {
 							if (String(window.getSelection())) return; /* texte en cours de sélection */
+							/* En plein écran, seule la croix referme : pas de fermeture par un toucher involontaire. */
+							if (card.classList.contains('plein-ecran')) {
+								if (e.target.closest('.scenariste-fermer')) closeFull(true);
+								return;
+							}
 							toggle(card);
 							/* À la souris ou au doigt, une fiche refermée ne garde pas le focus. */
 							if (e.detail && !card.classList.contains('active')) card.blur();
@@ -1319,7 +1394,84 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 						});
 					}
 
+					/* --- Téléphone : fiche en plein écran (au-dessus de toute la page) --- */
+					var phone = window.matchMedia('(max-width: 736px), (max-height: 500px) and (pointer: coarse)');
+					var full = null;
+					var closing = false;
+					var wholeScreen = 'inset(0px 0px 0px 0px round 0px)';
+					var slow = { duration: 600, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' };
+
+					/* Découpe qui correspond à l'emplacement d'une carte à l'écran. */
+					function frameOf(element) {
+						var r = element.getBoundingClientRect();
+						return 'inset(' + r.top + 'px ' + (document.documentElement.clientWidth - r.right) + 'px ' +
+							(window.innerHeight - r.bottom) + 'px ' + r.left + 'px round 4px)';
+					}
+
+					function openFull(card) {
+						var from = frameOf(card);
+						cards.forEach(function (c) { c.classList.remove('active'); c.style.gridRow = ''; });
+
+						/* La case vide garde la place de la carte : rien ne bouge derrière. */
+						var spacer = document.createElement('div');
+						spacer.style.aspectRatio = '3 / 4';
+						card.parentNode.insertBefore(spacer, card);
+
+						var button = document.createElement('button');
+						button.type = 'button';
+						button.className = 'scenariste-fermer';
+						button.setAttribute('aria-label', 'Fermer la fiche');
+						button.textContent = '×';
+						card.appendChild(button);
+
+						card.classList.add('active', 'plein-ecran');
+						card.setAttribute('popover', 'manual');
+						card.showPopover();
+						card.scrollTop = 0;
+						document.documentElement.style.overflow = 'hidden';
+						full = { card: card, spacer: spacer, button: button };
+						/* Le bouton « retour » du téléphone referme la fiche. */
+						history.pushState({ fiche: true }, '');
+						button.focus({ preventScroll: true });
+						updateCards.forEach(function (update) { update(); });
+
+						if (!reducedMotion.matches && card.animate) card.animate([{ clipPath: from }, { clipPath: wholeScreen }], slow);
+					}
+
+					function closeFull(animate, fromHistory) {
+						if (!full || closing) return;
+						var card = full.card, spacer = full.spacer, button = full.button;
+						var animation = null;
+
+						function done() {
+							card.hidePopover();
+							card.removeAttribute('popover');
+							card.classList.remove('active', 'plein-ecran');
+							if (animation) animation.cancel();
+							button.remove();
+							spacer.remove();
+							document.documentElement.style.overflow = '';
+							full = null;
+							closing = false;
+							card.blur();
+							updateCards.forEach(function (update) { update(); });
+						}
+
+						if (!fromHistory && history.state && history.state.fiche) history.back();
+						if (!animate || reducedMotion.matches || !card.animate) return done();
+						closing = true;
+						animation = card.animate([{ clipPath: wholeScreen }, { clipPath: frameOf(spacer) }],
+							{ duration: slow.duration, easing: slow.easing, fill: 'forwards' });
+						animation.onfinish = done;
+					}
+
+					window.addEventListener('popstate', function () { closeFull(true, true); });
+					phone.addEventListener('change', function () { if (!phone.matches) closeFull(false); });
+
 					function toggle(card) {
+						if (full) return closeFull(true);
+						if (phone.matches && card.showPopover && !card.classList.contains('active')) return openFull(card);
+
 						var opening = !card.classList.contains('active');
 						var before = positions();
 						var imagesBefore = imageWidths();
@@ -1367,7 +1519,7 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 					}
 
 					window.addEventListener('resize', function () {
-						if (grid.querySelector('.scenariste.active')) placeActive();
+						if (!full && grid.querySelector('.scenariste.active')) placeActive();
 					});
 
 					/* Échap referme d'abord la fiche, sans fermer toute la section. */
@@ -1376,11 +1528,12 @@ print 'It took ' + i + ' iterations to sort the deck.';</code></pre>
 						if (e.key !== 'Escape' || !open) return;
 						e.stopPropagation();
 						toggle(open);
-						open.blur();
+						if (!full) open.blur();
 					});
 
 					/* En quittant la section, la fiche se referme. */
 					window.addEventListener('hashchange', function () {
+						closeFull(false, true);
 						cards.forEach(function (c) {
 							c.classList.remove('active');
 							c.style.gridRow = '';
